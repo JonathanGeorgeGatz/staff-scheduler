@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Staff Scheduler — free Google Sheets tool</title>
+<style>
+  :root { --ink:#22262b; --paper:#FAF7F0; --cobalt:#2B4C8C; --clay:#B4552D; --line:#e4ddd0; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--paper); color:var(--ink); font:17px/1.55 Georgia, 'Times New Roman', serif; padding:16px; }
+  main { max-width:860px; margin:40px auto; }
+  .kicker { font-family:Verdana, sans-serif; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--clay); }
+  h1 { font-size:44px; line-height:1.1; margin:10px 0 14px; color:var(--cobalt); }
+  .lede { font-size:20px; margin-bottom:26px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:22px 26px; margin:18px 0; }
+  h2 { font-family:Verdana, sans-serif; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--cobalt); margin-bottom:10px; }
+  ol,ul { padding-left:22px; } li { margin:7px 0; }
+  code { font-family:Menlo, Consolas, monospace; font-size:14px; background:#f1ede4; padding:1px 5px; border-radius:4px; }
+  .btn { display:inline-block; background:var(--cobalt); color:#fff; font-family:Verdana, sans-serif; font-size:15px; padding:13px 22px; border-radius:8px; text-decoration:none; margin:6px 10px 6px 0; }
+  .btn.alt { background:var(--clay); }
+  .foot { font-size:14px; color:#6b6457; margin-top:28px; }
+  .loud { border-left:4px solid var(--clay); padding-left:14px; }
+  @media (max-width:600px){ h1{font-size:32px} .lede{font-size:18px} }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Build It With AI &middot; Episode 15 &middot; free tool</p>
+  <h1>The Staff Scheduler</h1>
+  <p class="lede">The week&rsquo;s draft schedule, built from who can work <em>and who already has</em> &mdash;
+  with overtime flagged before it happens, not on the paycheck. A Google Sheet, a script, no server,
+  no subscription, nothing leaves your computer.</p>
+
+  <p>
+    <a class="btn" href="Staff_Scheduler_BUNDLE.zip">Download the bundle (zip)</a>
+    <a class="btn alt" href="PROMPTS.txt">Read the three prompts</a>
+  </p>
+
+  <div class="card">
+    <h2>What it does</h2>
+    <ul>
+      <li>Reads three tabs you already keep: <strong>Team</strong> (roles, rate, max hours, availability),
+        <strong>Time Clock</strong> (hours already worked this workweek), <strong>Shifts Needed</strong>.</li>
+      <li>Drafts the schedule: qualified, available for the <em>whole</em> shift, never double-booked,
+        and projected &mdash; worked <em>plus</em> scheduled &mdash; under 40 hours and under each person&rsquo;s own max.</li>
+      <li class="loud">A shift it can&rsquo;t fill legally stays loud: <em>&ldquo;only at overtime &mdash; Ruth Nakamura
+        would land at 41.50&nbsp;h&rdquo;</em>. It never invents staff and never hides a gap.</li>
+      <li>Refuses what it can&rsquo;t read &mdash; row and reason. Audits itself on every run, to the minute.
+        When a tie fails it prints <strong>DO&nbsp;NOT&nbsp;TRUST&nbsp;THIS&nbsp;SCHEDULE</strong> and says why.</li>
+      <li>It drafts. It publishes nothing. You decide.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Five-minute setup</h2>
+    <ol>
+      <li>New Google Sheet with tabs: <code>Team</code>, <code>Time Clock</code>, <code>Shifts Needed</code>, <code>Settings</code>.</li>
+      <li>Import the sample CSVs from the bundle (or your own data, same headers).</li>
+      <li>Fill the Settings tab as shown in README.txt &mdash; week start, overtime line, break rule, the dates you&rsquo;re drafting.</li>
+      <li>Extensions &rarr; Apps Script &rarr; paste <code>scheduler.gs</code> &rarr; run <code>buildSchedule</code>.</li>
+      <li>Read the <code>Schedule</code> tab: the banner is the audit, the bottom is every refused row.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>What&rsquo;s in the bundle</h2>
+    <ul>
+      <li><code>scheduler.gs</code> &mdash; the tool, as shipped and tested</li>
+      <li><code>engine_v1.gs</code> / <code>engine_v2.gs</code> &mdash; the first two builds from the episode, defects and all</li>
+      <li><code>checker.py</code> &mdash; the independent second opinion (same rules, zero shared code)</li>
+      <li><code>team.csv</code>, <code>clock.csv</code>, <code>needs.csv</code> &mdash; the fictional sample business (Pinehollow Pet Lodge)</li>
+      <li><code>PROMPTS.txt</code>, <code>README.txt</code></li>
+    </ul>
+  </div>
+
+  <p class="foot">Sample data is fictional. Overtime law differs by state and country (daily overtime, double time) &mdash;
+  this is a drafting aid measured against a single weekly threshold, not payroll or legal advice.
+  Built on camera for &ldquo;Build It With AI&rdquo;; every number in the episode is this engine&rsquo;s real output.</p>
+</main>
+</body>
+</html>
