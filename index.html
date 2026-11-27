@@ -4,78 +4,992 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Staff Scheduler — free Google Sheets tool</title>
+<meta name="description" content="Free Google Sheets + Apps Script staff scheduler from Build It With AI, Episode 15 — drafts the week from who can work and who already has, with overtime flagged before it happens.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='8' width='58' height='42' rx='4' fill='%23b9c0c7'/%3E%3Crect x='7' y='12' width='50' height='34' rx='2' fill='%23fbfcfd'/%3E%3Ccircle cx='20' cy='24' r='6' fill='%231f5fbf'/%3E%3Ccircle cx='36' cy='24' r='6' fill='%23d1262b'/%3E%3Ccircle cx='28' cy='37' r='6' fill='%231a8a4a'/%3E%3Crect x='14' y='51' width='36' height='5' rx='2' fill='%238d959e'/%3E%3C/svg%3E">
+<!-- IDENTITY: "Magnetic Whiteboard / Roster" — break-room whiteboard, aluminium frame, dry-erase marker headings,
+     magnetic name chips on a day×shift grid, marker tray. (11-27 identity rule) -->
 <style>
-  :root { --ink:#22262b; --paper:#FAF7F0; --cobalt:#2B4C8C; --clay:#B4552D; --line:#e4ddd0; }
-  * { box-sizing:border-box; margin:0; }
-  body { background:var(--paper); color:var(--ink); font:17px/1.55 Georgia, 'Times New Roman', serif; padding:16px; }
-  main { max-width:860px; margin:40px auto; }
-  .kicker { font-family:Verdana, sans-serif; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--clay); }
-  h1 { font-size:44px; line-height:1.1; margin:10px 0 14px; color:var(--cobalt); }
-  .lede { font-size:20px; margin-bottom:26px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:22px 26px; margin:18px 0; }
-  h2 { font-family:Verdana, sans-serif; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--cobalt); margin-bottom:10px; }
-  ol,ul { padding-left:22px; } li { margin:7px 0; }
-  code { font-family:Menlo, Consolas, monospace; font-size:14px; background:#f1ede4; padding:1px 5px; border-radius:4px; }
-  .btn { display:inline-block; background:var(--cobalt); color:#fff; font-family:Verdana, sans-serif; font-size:15px; padding:13px 22px; border-radius:8px; text-decoration:none; margin:6px 10px 6px 0; }
-  .btn.alt { background:var(--clay); }
-  .foot { font-size:14px; color:#6b6457; margin-top:28px; }
-  .loud { border-left:4px solid var(--clay); padding-left:14px; }
-  @media (max-width:600px){ h1{font-size:32px} .lede{font-size:18px} }
+:root{
+  --wall:#e6e9ec; --wall-2:#dde1e5; --board:#fbfcfd; --board-2:#f2f5f7; --ink:#1d2228; --mute:#56606b; --dim:#86909b; --line:#d5dbe0;
+  --frame:#b9c0c7; --frame-hi:#e4e8ec; --frame-lo:#8d959e;
+  --blue:#1f5fbf; --red:#d1262b; --green:#1a8a4a; --black:#1d2228; --orange:#c25a0c;
+  --blue-bg:#e6eefb; --red-bg:#fde9ea; --green-bg:#e3f4ea; --orange-bg:#fdf0e3;
+  --gloss:linear-gradient(115deg,rgba(255,255,255,.0) 0%,rgba(255,255,255,.55) 38%,rgba(255,255,255,0) 52%);
+  --shadow:0 1px 0 rgba(255,255,255,.7) inset,0 18px 40px -22px rgba(29,34,40,.45);
+  --magnet:0 2px 0 rgba(0,0,0,.18),0 4px 8px -2px rgba(0,0,0,.25);
+  --f:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mk:"Marker Felt","Chalkboard SE","Segoe Print","Bradley Hand",ui-rounded,"Arial Rounded MT Bold",cursive;
+  --m:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --wall:#0b0d0f; --wall-2:#101316; --board:#131719; --board-2:#1a1f22; --ink:#e8edf1; --mute:#a3adb6; --dim:#6e7882; --line:#283037;
+  --frame:#3a4148; --frame-hi:#555e66; --frame-lo:#24292e;
+  --blue:#5aa9ff; --red:#ff5a6a; --green:#3ddc84; --black:#e8edf1; --orange:#ffa14a;
+  --blue-bg:#122336; --red-bg:#341419; --green-bg:#0f2a1c; --orange-bg:#33210f;
+  --gloss:linear-gradient(115deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.05) 38%,rgba(255,255,255,0) 52%);
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -22px rgba(0,0,0,.8);
+  --magnet:0 2px 0 rgba(0,0,0,.5),0 0 14px -4px currentColor;}}
+:root[data-theme=dark]{
+  --wall:#0b0d0f; --wall-2:#101316; --board:#131719; --board-2:#1a1f22; --ink:#e8edf1; --mute:#a3adb6; --dim:#6e7882; --line:#283037;
+  --frame:#3a4148; --frame-hi:#555e66; --frame-lo:#24292e;
+  --blue:#5aa9ff; --red:#ff5a6a; --green:#3ddc84; --black:#e8edf1; --orange:#ffa14a;
+  --blue-bg:#122336; --red-bg:#341419; --green-bg:#0f2a1c; --orange-bg:#33210f;
+  --gloss:linear-gradient(115deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.05) 38%,rgba(255,255,255,0) 52%);
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -22px rgba(0,0,0,.8);
+  --magnet:0 2px 0 rgba(0,0,0,.5),0 0 14px -4px currentColor;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,var(--wall-2),transparent 70%),var(--wall);color:var(--ink);font:15.5px/1.55 var(--f);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 16px}
+@media(min-width:760px){.wrap{padding:0 28px}}
+/* aluminium rail brand bar */
+.rail{position:sticky;top:0;z-index:20;background:linear-gradient(var(--frame-hi),var(--frame) 55%,var(--frame-lo));border-bottom:1px solid var(--frame-lo);box-shadow:0 6px 18px -12px rgba(0,0,0,.5)}
+.rail .wrap{display:flex;align-items:center;gap:12px;height:56px}
+.logo{flex:none;width:34px;height:26px;border-radius:4px;background:var(--board);border:3px solid var(--frame-lo);position:relative}
+.logo i{position:absolute;width:8px;height:8px;border-radius:50%;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.logo i:nth-child(1){left:3px;top:3px;background:#1f5fbf}.logo i:nth-child(2){left:13px;top:3px;background:#d1262b}.logo i:nth-child(3){left:8px;top:11px;background:#1a8a4a}
+.rail b{font-weight:800;letter-spacing:-.01em;white-space:nowrap;color:#1d2228}
+:root[data-theme=dark] .rail b{color:#e8edf1}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rail b{color:#e8edf1}}
+.pill{font:700 12px var(--f);color:#1d2228;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:4px 10px;white-space:nowrap}
+:root[data-theme=dark] .pill{color:#e8edf1;background:rgba(0,0,0,.3);border-color:rgba(255,255,255,.12)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pill{color:#e8edf1;background:rgba(0,0,0,.3);border-color:rgba(255,255,255,.12)}}
+.sp{flex:1}
+.rail a.lnk{color:#2a3139;text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+:root[data-theme=dark] .rail a.lnk{color:#c9d1d8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rail a.lnk{color:#c9d1d8}}
+.tbtn{appearance:none;border:1px solid rgba(0,0,0,.2);background:rgba(255,255,255,.5);color:#1d2228;border-radius:999px;padding:6px 11px;font:700 14px var(--f);cursor:pointer}
+:root[data-theme=dark] .tbtn{background:rgba(0,0,0,.35);color:#e8edf1;border-color:rgba(255,255,255,.15)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tbtn{background:rgba(0,0,0,.35);color:#e8edf1;border-color:rgba(255,255,255,.15)}}
+@media(max-width:700px){.hide-s{display:none}}
+/* the whiteboard */
+.wb{position:relative;background:var(--gloss),var(--board);border-radius:6px;border:10px solid var(--frame);
+  border-top-color:var(--frame-hi);border-left-color:var(--frame);border-right-color:var(--frame-lo);border-bottom-color:var(--frame-lo);
+  box-shadow:var(--shadow),0 0 0 1px var(--frame-lo)}
+.wb:before{content:"";position:absolute;inset:0;border-radius:2px;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 10px 24px -18px rgba(0,0,0,.35)}
+.tray{height:14px;margin:0 24px;border-radius:0 0 8px 8px;background:linear-gradient(var(--frame),var(--frame-lo));position:relative;box-shadow:0 8px 14px -10px rgba(0,0,0,.6)}
+.tray i{position:absolute;top:-6px;height:9px;width:58px;border-radius:5px 2px 2px 5px;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.tray i:after{content:"";position:absolute;right:-10px;top:1px;width:12px;height:7px;border-radius:0 4px 4px 0;background:#e8e8e8}
+.tray i:nth-child(1){left:12%;background:#1f5fbf}.tray i:nth-child(2){left:24%;background:#d1262b}.tray i:nth-child(3){left:36%;background:#1a8a4a}.tray i:nth-child(4){left:70%;background:#2a3037;width:44px;border-radius:3px}
+.mk{font-family:var(--mk);font-weight:700;letter-spacing:.005em}
+.mk-blue{color:var(--blue)} .mk-red{color:var(--red)} .mk-green{color:var(--green)}
+.scribble{background-image:linear-gradient(transparent 62%,color-mix(in srgb,var(--red) 22%,transparent) 62% 86%,transparent 86%)}
+/* hero */
+.hero{padding:30px 0 10px}
+.hero .wb{padding:30px 30px 26px}
+.herogrid{display:grid;gap:26px;align-items:center}
+@media(min-width:900px){.herogrid{grid-template-columns:1.25fr 1fr}}
+.eyebrow{font:800 12px var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+h1{font-family:var(--mk);font-weight:700;font-size:clamp(34px,5.6vw,58px);line-height:1.02;letter-spacing:-.01em;margin:10px 0 14px;color:var(--blue)}
+h1 .r{color:var(--red)}
+.lede{font-size:18px;color:var(--ink);margin:0 0 18px;max-width:58ch}
+.ctas{display:flex;flex-wrap:wrap;gap:10px}
+.btn{appearance:none;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:11px 18px;font:800 15px var(--f);text-decoration:none;cursor:pointer;color:#fff;background:var(--blue);box-shadow:var(--magnet);transition:transform .1s}
+.btn:hover{transform:translateY(-1px)}
+.btn.red{background:var(--red)} .btn.green{background:var(--green)}
+:root[data-theme=dark] .btn:not(.ghost){color:#081018} @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn:not(.ghost){color:#081018}}
+.btn.ghost{background:var(--board);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+/* hero summary board */
+.mini{padding:16px 18px 14px;background:var(--board-2);border-radius:4px;border:1px dashed var(--line)}
+.mini h3{margin:0 0 8px;font-family:var(--mk);font-size:22px;color:var(--ink)}
+.mini .row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid color-mix(in srgb,var(--blue) 18%,transparent);padding:7px 0;gap:10px}
+.mini .row:last-child{border-bottom:0}
+.mini .row span{color:var(--mute);font-size:14px}
+.mini .row b{font-family:var(--mk);font-size:24px;font-variant-numeric:tabular-nums}
+.mini .note{font-size:12.5px;color:var(--dim);margin-top:8px}
+.magrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+/* magnets */
+.mag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px 4px 5px;font:750 12.5px var(--f);color:#fff;box-shadow:var(--magnet);white-space:nowrap;line-height:1.2}
+.mag:before{content:"";width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.mag.dk{color:#111}
+/* panels */
+.sec{margin:34px 0 12px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sec h2{margin:0;font-family:var(--mk);font-size:28px;color:var(--ink);line-height:1.1}
+.sec .n{font:700 13px var(--f);color:var(--mute)}
+.sec .why{margin-left:auto;color:var(--mute);font-size:13.5px}
+@media(max-width:640px){.sec .why{margin-left:0;width:100%}}
+.card{background:var(--board);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 24px -18px rgba(0,0,0,.35)}
+.inputs{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.inputs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.drop{position:relative;display:block;padding:16px;border:2px dashed color-mix(in srgb,var(--blue) 35%,var(--line));border-radius:12px;background:var(--board);cursor:pointer;transition:background .15s,border-color .15s}
+.drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-bg)}
+.drop.loaded{border-style:solid;border-color:color-mix(in srgb,var(--green) 55%,var(--line))}
+.drop h3{margin:0 0 2px;font-family:var(--mk);font-size:20px}
+.drop .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:800 13px var(--f);margin-right:6px;vertical-align:2px;box-shadow:var(--magnet)}
+.drop .hint{color:var(--mute);font-size:13.5px}
+.drop .cols{font:12px var(--m);color:var(--dim);margin-top:4px;word-break:break-word}
+.drop .state{font:800 13px var(--f);color:var(--green);margin-top:6px}
+.drop .state:empty{display:none}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:focus-within{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:2px}
+details.paste{margin-top:8px}
+details.paste summary{cursor:pointer;color:var(--mute);font-size:13px;font-weight:700}
+details.paste textarea{width:100%;min-height:110px;margin-top:6px;font:12px/1.45 var(--m);color:var(--ink);background:var(--board-2);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+.dials{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+@media(min-width:900px){.dials{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.9fr)}}
+.dial{background:var(--board);border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.dial.wide{grid-column:span 2}
+@media(min-width:900px){.dial.wide{grid-column:auto}}
+.dial label{font:800 11px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.dial input,.dial select{font:700 15px var(--f);color:var(--ink);background:transparent;border:0;border-bottom:2px solid color-mix(in srgb,var(--blue) 30%,transparent);padding:3px 0;outline:0;width:100%;min-width:0;border-radius:0}
+.dial select option{color:#111;background:#fff}
+.dial input:focus,.dial select:focus{border-bottom-color:var(--blue)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.samplenote{color:var(--dim);font-size:13px}
+.msg{margin-top:12px;padding:11px 14px;border-radius:10px;background:var(--orange-bg);color:var(--orange);font-weight:700;font-size:14px}
+.msg:empty{display:none}
+/* results */
+.banner{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:12px;margin:26px 0 14px;border:2px solid}
+.banner .ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 20px var(--f);box-shadow:var(--magnet)}
+.banner h2{margin:0;font-family:var(--mk);font-size:24px;line-height:1.15}
+.banner p{margin:4px 0 0;color:var(--mute)}
+.banner.good{background:var(--green-bg);border-color:color-mix(in srgb,var(--green) 40%,transparent)} .banner.good .ic{background:var(--green)} .banner.good h2{color:var(--green)}
+.banner.bad{background:var(--red-bg);border-color:color-mix(in srgb,var(--red) 40%,transparent)} .banner.bad .ic{background:var(--red)} .banner.bad h2{color:var(--red)}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kpi{padding:14px 16px;position:relative;min-width:0}
+.kpi .k{font:800 11px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.kpi .v{font-family:var(--mk);font-size:clamp(26px,3.4vw,36px);font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
+.kpi .d{color:var(--mute);font-size:13px}
+.kpi .pin{position:absolute;top:-7px;right:14px;width:16px;height:16px;border-radius:50%;box-shadow:var(--magnet)}
+/* the board grid */
+.board{padding:18px}
+.boardgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.boardgrid{grid-template-columns:repeat(var(--days,3),minmax(0,1fr))}}
+.daycol{background:color-mix(in srgb,var(--board-2) 70%,transparent);border-radius:6px;padding:10px 10px 12px;min-width:0}
+.daycol h3{margin:0 0 8px;font-family:var(--mk);font-size:24px;color:var(--blue);border-bottom:3px solid color-mix(in srgb,var(--blue) 35%,transparent);padding-bottom:2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.daycol h3 small{font:700 12px var(--f);color:var(--dim)}
+.shift{padding:8px 0 10px;border-bottom:1px dashed var(--line)}
+.shift:last-child{border-bottom:0}
+.shift .t{display:flex;justify-content:space-between;gap:8px;font:800 13px var(--f);color:var(--ink)}
+.shift .t span{color:var(--mute);font-weight:700}
+.shift .mags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.gap{position:relative;display:inline-block;margin:8px 6px 2px;padding:10px 18px 9px;font-family:var(--mk);font-size:15px;color:var(--red);line-height:1.25}
+.gap:before{content:"";position:absolute;inset:0 -6px;border:2.5px solid var(--red);border-radius:48% 52% 44% 56%/60% 46% 54% 40%;transform:rotate(-1.5deg)}
+.gap small{display:block;font-family:var(--f);font-size:12px;font-weight:700}
+/* people tray */
+.people{padding:6px 16px 12px}
+.prow{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr) 170px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
+.prow:last-child{border-bottom:0}
+.prow .val{font:800 13px var(--m);text-align:right;white-space:nowrap}
+.hbar{position:relative;height:14px;border-radius:7px;background:var(--board-2);border:1px solid var(--line);overflow:visible}
+.hbar .w{position:absolute;left:0;top:0;bottom:0;border-radius:7px 0 0 7px;background:color-mix(in srgb,var(--black) 30%,transparent)}
+.hbar .s{position:absolute;top:0;bottom:0;background:var(--blue)}
+.hbar .ot{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--red);border-radius:2px}
+.hbar .ot:after{content:attr(data-l);position:absolute;top:-15px;left:-10px;font:800 10px var(--f);color:var(--red);white-space:nowrap}
+.prow:not(:first-child) .hbar .ot:after{display:none}
+.flag{display:inline-block;font:800 10.5px var(--f);letter-spacing:.06em;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+.flag.near{background:var(--orange-bg);color:var(--orange)} .flag.over{background:var(--red-bg);color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 16px 0;font-size:12.5px;color:var(--mute)}
+.legend s{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:6px;vertical-align:0}
+@media(max-width:640px){.prow{grid-template-columns:1fr auto}.prow .hbar{grid-column:1/-1;grid-row:2}.hbar .ot:after{display:none}.tray i{width:34px}}
+/* tables */
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font:800 11px var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:10px 12px;border-bottom:2px solid color-mix(in srgb,var(--blue) 25%,transparent);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px dashed var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.nw{white-space:nowrap}
+td code{font:12.5px var(--m);color:var(--mute)}
+.none{padding:14px 12px;margin:0;color:var(--mute);font-family:var(--mk);font-size:17px}
+.grid2{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.audit{list-style:none;margin:0;padding:14px;display:flex;flex-wrap:wrap;gap:8px}
+.audit li{display:inline-flex;align-items:center;gap:6px;font:800 12.5px var(--f);border-radius:999px;padding:6px 12px}
+.audit li.ok{background:var(--green-bg);color:var(--green)} .audit li.no{background:var(--red-bg);color:var(--red)}
+.empty{padding:40px 18px;text-align:center;color:var(--mute)}
+.empty b{display:block;font-family:var(--mk);font-size:26px;color:var(--blue);margin-bottom:6px;font-weight:700}
+.hidden{display:none!important}
+/* the sheet notes (original page text) */
+.notes{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.notes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.note{padding:20px 22px;position:relative}
+.note h2{margin:0 0 10px;font-family:var(--mk);font-size:24px;color:var(--blue)}
+.note .pin{position:absolute;top:-8px;left:22px;width:18px;height:18px;border-radius:50%;box-shadow:var(--magnet)}
+.note ol,.note ul{padding-left:22px;margin:0} .note li{margin:7px 0}
+.note code{font:13px var(--m);background:var(--board-2);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+.note li.loud{border-left:4px solid var(--red);padding-left:12px;margin-left:-16px;list-style:none}
+footer{color:var(--dim);font-size:13.5px;padding:30px 0 54px;margin-top:36px;border-top:3px solid var(--frame);display:grid;gap:8px}
+footer a{color:var(--mute)}
+.fade{animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.drop-in{animation:snap .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes snap{from{opacity:0;transform:scale(.6) translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.rail,.inputs,.dials,.actions,.ctas,details.paste,footer a,.tray{display:none!important} body{background:#fff;color:#000} .wb{border-color:#999;box-shadow:none} .card{box-shadow:none}}
 </style>
 </head>
 <body>
-<main>
-  <p class="kicker">Build It With AI &middot; Episode 15 &middot; free tool</p>
-  <h1>The Staff Scheduler</h1>
-  <p class="lede">The week&rsquo;s draft schedule, built from who can work <em>and who already has</em> &mdash;
-  with overtime flagged before it happens, not on the paycheck. A Google Sheet, a script, no server,
-  no subscription, nothing leaves your computer.</p>
+<header class="rail"><div class="wrap">
+  <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
+  <b>The Staff Scheduler</b><span class="pill hide-s">runs in your Google Sheet · the preview runs offline on this page</span>
+  <span class="sp"></span>
+  <a class="lnk hide-s" href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">More free tools</a>
+  <button class="tbtn" id="theme" aria-label="Toggle dark mode">◐</button>
+</div></header>
 
-  <p>
-    <a class="btn" href="Staff_Scheduler_BUNDLE.zip">Download the bundle (zip)</a>
-    <a class="btn alt" href="PROMPTS.txt">Read the three prompts</a>
-  </p>
+<main class="wrap">
+  <section class="hero">
+    <div class="wb">
+      <div class="herogrid">
+        <div>
+          <p class="eyebrow">Build It With AI &middot; Episode 15 &middot; free tool</p>
+          <h1>The Staff Scheduler</h1>
+          <p class="lede">The week&rsquo;s draft schedule, built from who can work <em>and who already has</em> &mdash;
+          with overtime flagged before it happens, not on the paycheck. A Google Sheet, a script, no server,
+          no subscription, nothing leaves your computer.</p>
+          <p class="ctas">
+            <a class="btn" href="Staff_Scheduler_BUNDLE.zip">Download the bundle (zip)</a>
+            <a class="btn red" href="PROMPTS.txt">Read the three prompts</a>
+          </p>
+        </div>
+        <div class="mini" aria-live="polite">
+          <h3 class="mk-blue">This weekend&rsquo;s board</h3>
+          <div class="row"><span>Shifts needed</span><b class="mk-blue" id="m_need">—</b></div>
+          <div class="row"><span>Filled with someone legal</span><b class="mk-green" id="m_fill">—</b></div>
+          <div class="row"><span>Left loud (uncovered)</span><b class="mk-red" id="m_unc">—</b></div>
+          <div class="row"><span>Overtime scheduled</span><b id="m_ot">—</b></div>
+          <div class="magrow" id="m_mags"></div>
+          <div class="note" id="m_note">Press &ldquo;Try the sample business&rdquo; below to fill the board with the fictional Pinehollow Pet Lodge.</div>
+        </div>
+      </div>
+    </div>
+    <div class="tray" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </section>
 
-  <div class="card">
-    <h2>What it does</h2>
-    <ul>
-      <li>Reads three tabs you already keep: <strong>Team</strong> (roles, rate, max hours, availability),
-        <strong>Time Clock</strong> (hours already worked this workweek), <strong>Shifts Needed</strong>.</li>
-      <li>Drafts the schedule: qualified, available for the <em>whole</em> shift, never double-booked,
-        and projected &mdash; worked <em>plus</em> scheduled &mdash; under 40 hours and under each person&rsquo;s own max.</li>
-      <li class="loud">A shift it can&rsquo;t fill legally stays loud: <em>&ldquo;only at overtime &mdash; Ruth Nakamura
-        would land at 41.50&nbsp;h&rdquo;</em>. It never invents staff and never hides a gap.</li>
-      <li>Refuses what it can&rsquo;t read &mdash; row and reason. Audits itself on every run, to the minute.
-        When a tie fails it prints <strong>DO&nbsp;NOT&nbsp;TRUST&nbsp;THIS&nbsp;SCHEDULE</strong> and says why.</li>
-      <li>It drafts. It publishes nothing. You decide.</li>
-    </ul>
+  <div class="sec"><h2>Preview it here first</h2><span class="n">runs the same scheduler.gs you paste into the Sheet</span><span class="why">your files are read on this page only</span></div>
+  <div class="inputs">
+    <div>
+    <label class="drop" id="drop_team"><input type="file" id="f_team" accept=".csv,text/csv" aria-label="Choose your Team CSV">
+      <h3><span class="num" style="background:var(--blue)">1</span>Team</h3>
+      <div class="hint">Drop the CSV here or click to choose.</div>
+      <div class="cols">Name, Roles, Rate, Max hours, Mon … Sun</div><div class="state" id="s_team"></div></label>
+    <details class="paste"><summary>or paste the Team CSV</summary><textarea id="t_team" spellcheck="false" aria-label="Team CSV"></textarea></details>
+    </div>
+    <div>
+    <label class="drop" id="drop_clock"><input type="file" id="f_clock" accept=".csv,text/csv" aria-label="Choose your Time Clock CSV">
+      <h3><span class="num" style="background:var(--red)">2</span>Time Clock</h3>
+      <div class="hint">Drop the CSV here or click to choose.</div>
+      <div class="cols">Employee, Date, In, Out</div><div class="state" id="s_clock"></div></label>
+    <details class="paste"><summary>or paste the Time Clock CSV</summary><textarea id="t_clock" spellcheck="false" aria-label="Time Clock CSV"></textarea></details>
+    </div>
+    <div>
+    <label class="drop" id="drop_needs"><input type="file" id="f_needs" accept=".csv,text/csv" aria-label="Choose your Shifts Needed CSV">
+      <h3><span class="num" style="background:var(--green)">3</span>Shifts Needed</h3>
+      <div class="hint">Drop the CSV here or click to choose.</div>
+      <div class="cols">Day, Start, End, Role, People</div><div class="state" id="s_needs"></div></label>
+    <details class="paste"><summary>or paste the Shifts Needed CSV</summary><textarea id="t_needs" spellcheck="false" aria-label="Shifts Needed CSV"></textarea></details>
+    </div>
+  </div>
+  <div class="dials">
+    <div class="dial"><label for="d_week">Week starts</label><select id="d_week"><option value="Mon" selected>Mon</option><option value="Sun">Sun</option></select></div>
+    <div class="dial"><label for="d_ot">Overtime after (hours)</label><input id="d_ot" type="number" min="1" step="0.5" value="40" inputmode="decimal"></div>
+    <div class="dial"><label for="d_brk">Unpaid break (min, shifts over 6h)</label><input id="d_brk" type="number" min="0" step="5" value="30" inputmode="numeric"></div>
+    <div class="dial"><label for="d_warn">Warn within (hours)</label><input id="d_warn" type="number" min="0" step="0.5" value="2" inputmode="decimal"></div>
+    <div class="dial wide"><label for="d_days">Schedule days</label><input id="d_days" type="text" value="2026-11-06, 2026-11-07, 2026-11-08" spellcheck="false"></div>
+  </div>
+  <div class="actions">
+    <button class="btn green" id="sample">Try the sample business</button>
+    <button class="btn ghost" id="run">Build the board</button>
+    <span class="samplenote" id="status">Pinehollow Pet Lodge &middot; 14 staff &middot; fictional</span>
+    <span class="sp"></span>
+    <button class="btn ghost" id="csv" disabled>Download the schedule (CSV)</button>
+    <button class="btn ghost" id="print" disabled>Print / PDF</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+
+  <div class="card empty fade" id="empty"><b>The board is blank</b>Drop in your three tabs as CSVs, or press &ldquo;Try the sample business&rdquo; to see a full draft on made-up data.</div>
+
+  <div id="out" class="hidden">
+    <div class="banner fade" id="banner" role="alert"><div class="ic" id="b_ic">✓</div><div><h2 id="b_title"></h2><p id="b_text"></p></div></div>
+    <div class="kpis fade">
+      <div class="card kpi"><span class="pin" style="background:var(--blue)"></span><div class="k">Shifts needed</div><div class="v mk-blue" id="k_need">—</div><div class="d" id="k_needd">&nbsp;</div></div>
+      <div class="card kpi"><span class="pin" style="background:var(--green)"></span><div class="k">Filled</div><div class="v mk-green" id="k_fill">—</div><div class="d">qualified, available the whole shift, under the line</div></div>
+      <div class="card kpi"><span class="pin" style="background:var(--red)"></span><div class="k">Uncovered — left loud</div><div class="v mk-red" id="k_unc">—</div><div class="d">never invented, never hidden</div></div>
+      <div class="card kpi"><span class="pin" style="background:var(--orange)"></span><div class="k">Overtime scheduled</div><div class="v" id="k_ot">—</div><div class="d" id="k_otd">&nbsp;</div></div>
+    </div>
+
+    <div class="sec"><h2>The board</h2><span class="n" id="n_board"></span><span class="why">a magnet = a person on a shift · a red circle = a gap</span></div>
+    <div class="wb board fade"><div class="boardgrid" id="board"></div></div>
+    <div class="tray" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <div class="sec"><h2>Everyone&rsquo;s week</h2><span class="n" id="n_people"></span><span class="why">worked so far + scheduled, against the overtime line</span></div>
+    <div class="card fade"><div class="legend"><span><s style="background:color-mix(in srgb,var(--black) 30%,transparent)"></s>already worked</span><span><s style="background:var(--blue)"></s>scheduled</span><span><s style="background:var(--red)"></s>overtime line</span></div><div class="people" id="people"></div></div>
+
+    <div class="grid2">
+      <div><div class="sec"><h2>Gaps it won&rsquo;t fake</h2><span class="n" id="n_unc"></span></div><div class="card tbl fade" id="t_unc"></div></div>
+      <div><div class="sec"><h2>Self-audit</h2><span class="n">every run</span></div><div class="card fade"><ul class="audit" id="audit"></ul><div class="tbl" id="t_recon"></div></div></div>
+    </div>
+    <div class="sec"><h2>Rows it refused to guess at</h2><span class="n" id="n_ref"></span></div>
+    <div class="card tbl fade" id="t_ref"></div>
   </div>
 
-  <div class="card">
-    <h2>Five-minute setup</h2>
-    <ol>
-      <li>New Google Sheet with tabs: <code>Team</code>, <code>Time Clock</code>, <code>Shifts Needed</code>, <code>Settings</code>.</li>
-      <li>Import the sample CSVs from the bundle (or your own data, same headers).</li>
-      <li>Fill the Settings tab as shown in README.txt &mdash; week start, overtime line, break rule, the dates you&rsquo;re drafting.</li>
-      <li>Extensions &rarr; Apps Script &rarr; paste <code>scheduler.gs</code> &rarr; run <code>buildSchedule</code>.</li>
-      <li>Read the <code>Schedule</code> tab: the banner is the audit, the bottom is every refused row.</li>
-    </ol>
+  <div class="sec"><h2>Put it in your Sheet</h2><span class="n">the real tool is a Google Sheet + Apps Script</span></div>
+  <div class="notes">
+    <div class="card note">
+      <span class="pin" style="background:var(--blue)"></span>
+      <h2>What it does</h2>
+      <ul>
+        <li>Reads three tabs you already keep: <strong>Team</strong> (roles, rate, max hours, availability),
+          <strong>Time Clock</strong> (hours already worked this workweek), <strong>Shifts Needed</strong>.</li>
+        <li>Drafts the schedule: qualified, available for the <em>whole</em> shift, never double-booked,
+          and projected &mdash; worked <em>plus</em> scheduled &mdash; under 40 hours and under each person&rsquo;s own max.</li>
+        <li class="loud">A shift it can&rsquo;t fill legally stays loud: <em>&ldquo;only at overtime &mdash; Ruth Nakamura
+          would land at 41.50&nbsp;h&rdquo;</em>. It never invents staff and never hides a gap.</li>
+        <li>Refuses what it can&rsquo;t read &mdash; row and reason. Audits itself on every run, to the minute.
+          When a tie fails it prints <strong>DO&nbsp;NOT&nbsp;TRUST&nbsp;THIS&nbsp;SCHEDULE</strong> and says why.</li>
+        <li>It drafts. It publishes nothing. You decide.</li>
+      </ul>
+    </div>
+    <div class="card note">
+      <span class="pin" style="background:var(--red)"></span>
+      <h2>Five-minute setup</h2>
+      <ol>
+        <li>New Google Sheet with tabs: <code>Team</code>, <code>Time Clock</code>, <code>Shifts Needed</code>, <code>Settings</code>.</li>
+        <li>Import the sample CSVs from the bundle (or your own data, same headers).</li>
+        <li>Fill the Settings tab as shown in README.txt &mdash; week start, overtime line, break rule, the dates you&rsquo;re drafting.</li>
+        <li>Extensions &rarr; Apps Script &rarr; paste <code>scheduler.gs</code> &rarr; run <code>buildSchedule</code>.</li>
+        <li>Read the <code>Schedule</code> tab: the banner is the audit, the bottom is every refused row.</li>
+      </ol>
+    </div>
+    <div class="card note">
+      <span class="pin" style="background:var(--green)"></span>
+      <h2>What&rsquo;s in the bundle</h2>
+      <ul>
+        <li><code>scheduler.gs</code> &mdash; the tool, as shipped and tested</li>
+        <li><code>engine_v1.gs</code> / <code>engine_v2.gs</code> &mdash; the first two builds from the episode, defects and all</li>
+        <li><code>checker.py</code> &mdash; the independent second opinion (same rules, zero shared code)</li>
+        <li><code>team.csv</code>, <code>clock.csv</code>, <code>needs.csv</code> &mdash; the fictional sample business (Pinehollow Pet Lodge)</li>
+        <li><code>PROMPTS.txt</code>, <code>README.txt</code></li>
+      </ul>
+      <p class="ctas" style="margin-top:14px"><button class="btn ghost" id="copygs">Copy scheduler.gs</button><span class="samplenote" id="copied"></span></p>
+    </div>
   </div>
 
-  <div class="card">
-    <h2>What&rsquo;s in the bundle</h2>
-    <ul>
-      <li><code>scheduler.gs</code> &mdash; the tool, as shipped and tested</li>
-      <li><code>engine_v1.gs</code> / <code>engine_v2.gs</code> &mdash; the first two builds from the episode, defects and all</li>
-      <li><code>checker.py</code> &mdash; the independent second opinion (same rules, zero shared code)</li>
-      <li><code>team.csv</code>, <code>clock.csv</code>, <code>needs.csv</code> &mdash; the fictional sample business (Pinehollow Pet Lodge)</li>
-      <li><code>PROMPTS.txt</code>, <code>README.txt</code></li>
-    </ul>
-  </div>
-
-  <p class="foot">Sample data is fictional. Overtime law differs by state and country (daily overtime, double time) &mdash;
-  this is a drafting aid measured against a single weekly threshold, not payroll or legal advice.
-  Built on camera for &ldquo;Build It With AI&rdquo;; every number in the episode is this engine&rsquo;s real output.</p>
+  <footer>
+    <div>Sample data is fictional. Overtime law differs by state and country (daily overtime, double time) &mdash;
+    this is a drafting aid measured against a single weekly threshold, not payroll or legal advice.
+    Built on camera for &ldquo;Build It With AI&rdquo;; every number in the episode is this engine&rsquo;s real output.</div>
+    <div>The preview above runs the exact <code>scheduler.gs</code> from the bundle, in your browser; it reads your files and changes nothing.</div>
+    <div>Made on <a href="https://www.youtube.com/@jonathangatz" target="_blank" rel="noopener">Build It With AI</a> &middot; <a href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">all the free tools</a></div>
+  </footer>
 </main>
+
+<script id="engine">/** The Staff Scheduler — final engine (EP15 "Build It With AI").
+ * Pure core: computeSchedule(input, settings). Sheets wrapper at the bottom.
+ * input = { team: [[Name,Roles,Rate,MaxHours,Mon..Sun], ...],        (no header row)
+ *           clock: [[Employee,Date,In,Out], ...],
+ *           needs: [[Day,Start,End,Role,People], ...],
+ *           scheduleDays: ['2026-11-06','2026-11-07','2026-11-08'] }
+ * settings = { weekStart:'Mon'|'Sun', otThreshold:40, breakMin:30, warnMargin:2 }
+ */
+
+var DAYNAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function parseHM(s) {
+  if (typeof s !== 'string') return null;
+  var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s.trim());
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
+function parseDate(s) {
+  if (typeof s !== 'string') return null;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  var y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  var dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return dt;
+}
+
+function dayIndex(dateStr) { // 0=Mon ... 6=Sun
+  var dt = parseDate(dateStr);
+  return (dt.getUTCDay() + 6) % 7;
+}
+
+function addDays(dateStr, n) {
+  var dt = parseDate(dateStr);
+  dt.setUTCDate(dt.getUTCDate() + n);
+  var p = function (x) { return (x < 10 ? '0' : '') + x; };
+  return dt.getUTCFullYear() + '-' + p(dt.getUTCMonth() + 1) + '-' + p(dt.getUTCDate());
+}
+
+/** First day (YYYY-MM-DD) of the workweek containing dateStr. */
+function weekStartOf(dateStr, weekStart) {
+  var idx = dayIndex(dateStr); // 0=Mon..6=Sun
+  var back = weekStart === 'Sun' ? (idx + 1) % 7 : idx;
+  return addDays(dateStr, -back);
+}
+
+/** Availability cell -> {kind:'off'|'any'|'win', s, e} or null = malformed. */
+function parseAvail(cell) {
+  var t = String(cell == null ? '' : cell).trim().toLowerCase();
+  if (t === 'off' || t === '') return { kind: 'off' };
+  if (t === 'any') return { kind: 'any' };
+  var m = /^([01]?\d|2[0-3]):([0-5]\d)\s*-\s*([01]?\d|2[0-3]):([0-5]\d)$/.exec(t);
+  if (!m) return null;
+  var s = (+m[1]) * 60 + (+m[2]), e = (+m[3]) * 60 + (+m[4]);
+  if (e <= s) return null;
+  return { kind: 'win', s: s, e: e };
+}
+
+/** Paid minutes of a scheduled shift under the break rule. */
+function paidMinutes(startMin, endMin, breakMin) {
+  var dur = endMin - startMin;
+  return dur > 360 ? dur - breakMin : dur;
+}
+
+function round2(x) { return Math.round(x * 100) / 100; }
+
+function computeSchedule(input, settings) {
+  var st = {
+    weekStart: (settings && settings.weekStart) || 'Mon',
+    otThreshold: settings && settings.otThreshold != null ? settings.otThreshold : 40,
+    breakMin: settings && settings.breakMin != null ? settings.breakMin : 30,
+    warnMargin: settings && settings.warnMargin != null ? settings.warnMargin : 2
+  };
+  var refusals = [];
+  var out = { settings: st, refusals: refusals };
+
+  // ---- roster ----
+  var team = [];           // {name, roles:[], rate, maxH, avail:[7]}
+  var byName = {};
+  var roleSet = {};
+  input.team.forEach(function (row, i) {
+    var name = String(row[0] == null ? '' : row[0]).trim();
+    var where = 'Team row ' + (i + 2);
+    if (!name) { refusals.push({ kind: 'team', where: where, reason: 'no name' }); return; }
+    if (byName[name]) { refusals.push({ kind: 'team', where: where, reason: 'duplicate name — already on row ' + (byName[name].row + 2) }); return; }
+    var roles = String(row[1] == null ? '' : row[1]).split(',').map(function (r) { return r.trim(); }).filter(Boolean);
+    var rate = Number(row[2]);
+    var maxH = Number(row[3]);
+    if (!roles.length || !isFinite(rate) || rate <= 0 || !isFinite(maxH) || maxH <= 0) {
+      refusals.push({ kind: 'team', where: where, reason: 'unreadable roles, rate or max hours' });
+      return;
+    }
+    var avail = [];
+    for (var d = 0; d < 7; d++) {
+      var a = parseAvail(row[4 + d]);
+      if (a === null) {
+        refusals.push({ kind: 'availability', where: where + ', ' + DAYNAMES[d], reason: 'unreadable availability "' + String(row[4 + d]).trim() + '" — treated as off' });
+        a = { kind: 'off' };
+      }
+      avail.push(a);
+    }
+    var p = { name: name, roles: roles, rate: rate, maxH: maxH, avail: avail, row: i };
+    team.push(p);
+    byName[name] = p;
+    roles.forEach(function (r) { roleSet[r] = true; });
+  });
+
+  // ---- clock ----
+  var seenClock = {};
+  var clockCounted = 0, clockOutside = 0, clockRefused = 0;
+  var workedMin = {}; // weekKey|name -> minutes
+  var weekKeys = {};  // weeks that schedule days belong to
+  input.scheduleDays.forEach(function (ds) { weekKeys[weekStartOf(ds, st.weekStart)] = true; });
+  input.clock.forEach(function (row, i) {
+    var where = 'Time Clock row ' + (i + 2);
+    var name = String(row[0] == null ? '' : row[0]).trim();
+    var dateStr = String(row[1] == null ? '' : row[1]).trim();
+    var dt = parseDate(dateStr);
+    var tin = parseHM(String(row[2] == null ? '' : row[2]));
+    var tout = row[3] == null || String(row[3]).trim() === '' ? null : parseHM(String(row[3]));
+    var refuse = null;
+    if (!byName[name]) refuse = 'unknown name "' + name + '" — not on the Team tab';
+    else if (!dt) refuse = 'unreadable date "' + dateStr + '"';
+    else if (tin === null) refuse = 'unreadable clock-in';
+    else if (row[3] == null || String(row[3]).trim() === '') refuse = 'missing clock-out';
+    else if (tout === null) refuse = 'unreadable clock-out';
+    else if (tout <= tin) refuse = 'clock-out at or before clock-in — an overnight stay needs one row per day';
+    if (!refuse) {
+      var key = name + '|' + dateStr + '|' + row[2] + '|' + row[3];
+      if (seenClock[key]) refuse = 'exact duplicate of an earlier row';
+      else seenClock[key] = true;
+    }
+    if (refuse) { refusals.push({ kind: 'clock', where: where, reason: refuse }); clockRefused++; return; }
+    var wk = weekStartOf(dateStr, st.weekStart);
+    if (!weekKeys[wk]) { clockOutside++; return; }
+    clockCounted++;
+    var k = wk + '|' + name;
+    workedMin[k] = (workedMin[k] || 0) + (tout - tin);
+  });
+
+  // ---- needs -> slots ----
+  var slots = [];
+  var needRows = 0;
+  input.needs.forEach(function (row, i) {
+    var where = 'Shifts Needed row ' + (i + 2);
+    var day = String(row[0] == null ? '' : row[0]).trim();
+    var dIdx = DAYNAMES.indexOf(day.slice(0, 3));
+    var dateStr = null;
+    input.scheduleDays.forEach(function (ds) { if (dayIndex(ds) === dIdx) dateStr = ds; });
+    var s = parseHM(String(row[1] == null ? '' : row[1]));
+    var e = parseHM(String(row[2] == null ? '' : row[2]));
+    var role = String(row[3] == null ? '' : row[3]).trim();
+    var count = Number(row[4]);
+    var refuse = null;
+    if (dateStr === null) refuse = 'day "' + day + '" is not one of the days being scheduled';
+    else if (s === null || e === null) refuse = 'unreadable start or end time';
+    else if (e <= s) refuse = 'end is not after start';
+    else if (!roleSet[role]) refuse = 'no one on the Team tab works "' + role + '"';
+    else if (!isFinite(count) || count < 1 || count !== Math.floor(count)) refuse = 'People must be a whole number of people';
+    if (refuse) { refusals.push({ kind: 'needs', where: where, reason: refuse }); return; }
+    needRows++;
+    for (var kslot = 0; kslot < count; kslot++) {
+      slots.push({ date: dateStr, day: DAYNAMES[dIdx], s: s, e: e, role: role, slot: kslot, src: where });
+    }
+  });
+  slots.sort(function (a, b) {
+    return a.date < b.date ? -1 : a.date > b.date ? 1 :
+      a.s - b.s || a.e - b.e ||
+      (a.role < b.role ? -1 : a.role > b.role ? 1 : a.slot - b.slot);
+  });
+
+  // ---- assign ----
+  var assignedByName = {}; // name -> [{date,s,e,paid}]
+  team.forEach(function (p) { assignedByName[p.name] = []; });
+  function schedMinInWeek(name, wk) {
+    var t = 0;
+    assignedByName[name].forEach(function (a) { if (weekStartOf(a.date, st.weekStart) === wk) t += a.paid; });
+    return t;
+  }
+  var assignments = [];
+  var uncovered = [];
+  slots.forEach(function (sl) {
+    var wk = weekStartOf(sl.date, st.weekStart);
+    var paid = paidMinutes(sl.s, sl.e, st.breakMin);
+    var dIdx = dayIndex(sl.date);
+    var cands = [];
+    var fail = { role: [], avail: [], overlap: [], hours: [] };
+    team.forEach(function (p) {
+      if (p.roles.indexOf(sl.role) < 0) { fail.role.push(p); return; }
+      var a = p.avail[dIdx];
+      var okAvail = a.kind === 'any' || (a.kind === 'win' && a.s <= sl.s && a.e >= sl.e);
+      if (!okAvail) { fail.avail.push(p); return; }
+      var clash = assignedByName[p.name].some(function (x) { return x.date === sl.date && x.s < sl.e && sl.s < x.e; });
+      if (clash) { fail.overlap.push(p); return; }
+      var proj = (workedMin[wk + '|' + p.name] || 0) + schedMinInWeek(p.name, wk) + paid;
+      if (proj / 60 > st.otThreshold || proj / 60 > p.maxH) {
+        var capV = Math.min(st.otThreshold, p.maxH);
+        fail.hours.push({ p: p, proj: proj / 60, over: proj / 60 - capV, cap: p.maxH < st.otThreshold ? 'max' : 'ot' });
+        return;
+      }
+      cands.push({ p: p, proj: proj });
+    });
+    if (cands.length) {
+      cands.sort(function (a, b) {
+        return a.proj - b.proj ||
+          assignedByName[a.p.name].length - assignedByName[b.p.name].length ||
+          (a.p.name < b.p.name ? -1 : a.p.name > b.p.name ? 1 : 0);
+      });
+      var pick = cands[0].p;
+      assignedByName[pick.name].push({ date: sl.date, s: sl.s, e: sl.e, paid: paid });
+      assignments.push({ date: sl.date, day: sl.day, start: sl.s, end: sl.e, role: sl.role, name: pick.name, paidMin: paid });
+    } else {
+      var reason;
+      if (fail.hours.length) {
+        // the most informative near-miss: the candidate with the SMALLEST overage past their own cap
+        fail.hours.sort(function (a, b) { return a.over - b.over || (a.p.name < b.p.name ? -1 : 1); });
+        var best = fail.hours[0];
+        reason = best.cap === 'ot'
+          ? 'only at overtime — ' + best.p.name + ' would land at ' + round2(best.proj).toFixed(2) + ' h'
+          : 'past their max hours — ' + best.p.name + ' is capped at ' + best.p.maxH + ' h';
+      } else if (fail.overlap.length) reason = 'everyone available is already on another shift then';
+      else if (fail.avail.length) reason = 'no one who works ' + sl.role + ' is available ' + sl.day + ' ' + fmtHM(sl.s) + '–' + fmtHM(sl.e);
+      else reason = 'no one on the roster works ' + sl.role;
+      uncovered.push({ date: sl.date, day: sl.day, start: sl.s, end: sl.e, role: sl.role, reason: reason });
+      assignments.push({ date: sl.date, day: sl.day, start: sl.s, end: sl.e, role: sl.role, name: null, paidMin: paid, reason: reason });
+    }
+  });
+
+  // ---- people board (projections against the workweek of the FIRST schedule day) ----
+  var reportWeek = weekStartOf(input.scheduleDays[0], st.weekStart);
+  var people = team.map(function (p) {
+    var w = (workedMin[reportWeek + '|' + p.name] || 0);
+    // scheduled minutes in ALL weeks touched (board shows total scheduled this run)
+    var sAll = 0;
+    assignedByName[p.name].forEach(function (a) { sAll += a.paid; });
+    var sWk = schedMinInWeek(p.name, reportWeek);
+    var projWk = (w + sWk) / 60;
+    var flag = '';
+    if (projWk > st.otThreshold) flag = 'OVER';
+    else if (projWk > st.otThreshold - st.warnMargin) flag = 'NEAR';
+    return {
+      name: p.name, rate: p.rate, maxH: p.maxH,
+      workedH: round2(w / 60), scheduledH: round2(sAll / 60),
+      scheduledWeekH: round2(sWk / 60), projectedH: round2(projWk), flag: flag
+    };
+  });
+
+  // ---- totals / reconciliation ----
+  var filled = assignments.filter(function (a) { return a.name; }).length;
+  var minutesPerPerson = 0;
+  team.forEach(function (p) { assignedByName[p.name].forEach(function (a) { minutesPerPerson += a.paid; }); });
+  var minutesPerSlot = 0;
+  assignments.forEach(function (a) { if (a.name) minutesPerSlot += a.paidMin; });
+  var otH = 0, otCost = 0;
+  people.forEach(function (pp) {
+    var over = Math.max(0, pp.projectedH - st.otThreshold);
+    otH += over; otCost += over * pp.rate * 0.5;
+  });
+  var clockTotal = input.clock.length;
+  var ties = {
+    slots: slots.length === filled + uncovered.length,
+    clock: clockTotal === clockCounted + clockOutside + clockRefused,
+    minutes: minutesPerPerson === minutesPerSlot
+  };
+  var refusalShare = clockTotal ? clockRefused / clockTotal : 0;
+  var trusted = ties.slots && ties.clock && ties.minutes && refusalShare <= 0.05;
+  var why = [];
+  if (!ties.slots) why.push('slot count does not tie');
+  if (!ties.clock) why.push('clock rows do not tie');
+  if (!ties.minutes) why.push('scheduled minutes do not tie');
+  if (refusalShare > 0.05) why.push(Math.round(refusalShare * 100) + '% of clock rows refused');
+
+  out.assignments = assignments;
+  out.people = people;
+  out.uncovered = uncovered;
+  out.recon = {
+    slotsNeeded: slots.length, slotsFilled: filled, slotsUncovered: uncovered.length,
+    clockTotal: clockTotal, clockCounted: clockCounted, clockOutside: clockOutside, clockRefused: clockRefused,
+    minutesPerPerson: minutesPerPerson, minutesPerSlot: minutesPerSlot,
+    trusted: trusted, why: why.join('; ')
+  };
+  out.totals = { filled: filled, uncovered: uncovered.length, overtimeHours: round2(otH), overtimePremium: round2(otCost) };
+  return out;
+}
+
+function fmtHM(min) {
+  var h = Math.floor(min / 60), m = min % 60;
+  return h + ':' + (m < 10 ? '0' : '') + m;
+}
+
+/* ---------------- Google Sheets wrapper ---------------- */
+function buildSchedule() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  function tab(name) {
+    var sh = ss.getSheetByName(name);
+    if (!sh) throw new Error('Missing tab: ' + name);
+    var v = sh.getDataRange().getValues();
+    return v.slice(1).filter(function (r) { return r.join('').trim() !== ''; }).map(function (r) {
+      return r.map(function (c) {
+        if (c instanceof Date) {
+          // Sheets auto-converts times/dates; normalise back to strings
+          var hh = c.getHours(), mm = c.getMinutes();
+          if (c.getFullYear() > 1900) {
+            var p = function (x) { return (x < 10 ? '0' : '') + x; };
+            return c.getFullYear() + '-' + p(c.getMonth() + 1) + '-' + p(c.getDate());
+          }
+          return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+        }
+        return c;
+      });
+    });
+  }
+  var settingsSh = ss.getSheetByName('Settings');
+  var st = { weekStart: 'Mon', otThreshold: 40, breakMin: 30, warnMargin: 2, scheduleDays: ['2026-11-06', '2026-11-07', '2026-11-08'] };
+  if (settingsSh) {
+    settingsSh.getDataRange().getValues().forEach(function (r) {
+      var k = String(r[0]).trim(), v = r[1];
+      if (k === 'Week starts') st.weekStart = String(v).trim() === 'Sun' ? 'Sun' : 'Mon';
+      if (k === 'Overtime after (hours)') st.otThreshold = Number(v);
+      if (k === 'Unpaid break (min, shifts over 6h)') st.breakMin = Number(v);
+      if (k === 'Warn within (hours)') st.warnMargin = Number(v);
+      if (k === 'Schedule days') st.scheduleDays = String(v).split(',').map(function (s) { return s.trim(); });
+    });
+  }
+  var res = computeSchedule({ team: tab('Team'), clock: tab('Time Clock'), needs: tab('Shifts Needed'), scheduleDays: st.scheduleDays }, st);
+
+  var outSh = ss.getSheetByName('Schedule') || ss.insertSheet('Schedule');
+  outSh.clear();
+  var rows = [['THE STAFF SCHEDULER — draft (it schedules nothing by itself; you decide)', '', '', '', '']];
+  rows.push([res.recon.trusted ? 'Reconciliation ties — ' + res.recon.slotsFilled + ' filled, ' + res.recon.slotsUncovered + ' uncovered' : 'DO NOT TRUST THIS SCHEDULE — ' + res.recon.why, '', '', '', '']);
+  rows.push(['Day', 'Shift', 'Role', 'Person', 'Paid h']);
+  res.assignments.forEach(function (a) {
+    rows.push([a.day, fmtHM(a.start) + '–' + fmtHM(a.end), a.role, a.name || ('UNCOVERED — ' + a.reason), round2(a.paidMin / 60)]);
+  });
+  rows.push(['', '', '', '', '']);
+  rows.push(['Person', 'Worked', 'Scheduled', 'Projected', 'Flag']);
+  res.people.forEach(function (p) {
+    rows.push([p.name, p.workedH, p.scheduledWeekH, p.projectedH, p.flag]);
+  });
+  rows.push(['', '', '', '', '']);
+  rows.push(['Refused rows: ' + res.refusals.length, '', '', '', '']);
+  res.refusals.forEach(function (r) { rows.push([r.kind, r.where, r.reason, '', '']); });
+  outSh.getRange(1, 1, rows.length, 5).setValues(rows);
+  return res;
+}
+
+if (typeof module !== 'undefined') module.exports = { computeSchedule: computeSchedule, parseHM: parseHM, parseAvail: parseAvail, paidMinutes: paidMinutes, weekStartOf: weekStartOf, fmtHM: fmtHM };
+</script>
+<script id="sample_team" type="text/plain">Name,Roles,Rate,Max hours,Mon,Tue,Wed,Thu,Fri,Sat,Sun
+Avery Okafor,Desk,17.5,40,any,any,any,any,any,any,off
+Marcus Bell,"Desk, Kennel",18.0,40,any,any,any,any,any,any,any
+Dana Whitfield,Desk,19.0,40,any,any,any,any,off,6:00-20:00,off
+Priya Raman,Desk,16.75,32,any,any,any,any,8:00-14:00,off,12:00-20:00
+Lena Ortiz,Desk,16.25,40,off,any,any,any,6:00-15:00,off,6:00-15:00
+Tomas Ferreira,Kennel,16.5,40,any,any,any,any,any,any,any
+Ruth Nakamura,Kennel,17.25,40,any,any,any,any,any,any,any
+Moira Quinn,Kennel,16.0,40,any,any,any,any,6:00-15:00,off,off
+Jo Hendricks,Kennel,15.75,40,off,any,any,any,any,any,off
+Caleb Munro,Kennel,15.5,40,any,any,any,any,any,13:00-20:00,any
+Elise Vandermeer,Kennel,16.0,40,any,any,any,off,6:00-15:00,6:00-15:00,off
+Hal Brinkley,Kennel,15.25,24,any,any,any,any,any,any,any
+Nadia Rousseau,"Kennel, Desk",16.4,40,any,any,any,any,any,off,12:00-20:00
+Garrett Boone,Kennel,15.6,40,any,any,any,any,any,9ish,any
+</script>
+<script id="sample_clock" type="text/plain">Employee,Date,In,Out
+Avery Okafor,2026-11-01,9:00,14:00
+Avery Okafor,2026-11-02,6:45,15:15
+Avery Okafor,2026-11-03,6:45,15:15
+Avery Okafor,2026-11-04,6:45,15:15
+Avery Okafor,2026-11-05,6:30,15:00
+Marcus Bell,2026-11-02,12:00,18:00
+Marcus Bell,2026-11-03,12:00,18:00
+Marcus Bell,2026-11-04,6:30,12:30
+Marcus Bell,2026-11-05,12:00,17:00
+Marcus Bell,2026-11-03,20:00,21:00
+Dana Whitfield,2026-11-02,6:45,15:15
+Dana Whitfield,2026-11-03,6:45,15:15
+Dana Whitfield,2026-11-04,6:45,15:15
+Dana Whitfield,2026-11-05,7:30,15:00
+Priya Raman,2026-11-02,8:00,12:00
+Priya Raman,2026-11-02,12:30,14:00
+Priya Raman,2026-11-03,8:00,14:00
+Priya Raman,2026-11-04,8:00,12:00
+Priya Raman,2026-11-04,12:30,15:00
+Priya Raman,2026-11-05,8:00,10:00
+Lena Ortiz,2026-11-03,6:45,14:45
+Lena Ortiz,2026-11-04,6:45,14:45
+Lena Ortiz,2026-11-05,6:45,14:45
+Tomas Ferreira,2026-11-02,6:30,13:00
+Tomas Ferreira,2026-11-03,6:30,13:00
+Tomas Ferreira,2026-11-04,13:00,19:00
+Tomas Ferreira,2026-11-05,13:00,17:00
+Ruth Nakamura,2026-11-02,7:05,11:50
+Ruth Nakamura,2026-11-02,12:05,16:50
+Ruth Nakamura,2026-11-03,6:10,14:55
+Ruth Nakamura,2026-11-03,16:10,16:55
+Ruth Nakamura,2026-11-04,7:05,11:50
+Ruth Nakamura,2026-11-04,12:05,16:50
+Ruth Nakamura,2026-11-05,9:05,14:35
+Moira Quinn,2026-11-02,22:00,6:30
+Moira Quinn,2026-11-03,6:30,15:30
+Moira Quinn,2026-11-04,6:30,15:00
+Moira Quinn,2026-11-05,6:30,15:00
+Jo Hendricks,2026-11-02,13:00,14:00
+Jo Hendricks,2026-11-03,6:30,14:30
+Jo Hendricks,2026-11-03,6:30,14:30
+Jo Hendricks,2026-11-04,6:30,14:00
+Jo Hendricks,2026-11-04,15:00,15:45
+Jo Hendricks,2026-11-05,13:00,20:00
+Jo Hendricks,2026-11-05,6:30,7:15
+Caleb Munro,2026-11-02,13:00,18:30
+Caleb Munro,2026-11-03,13:00,18:30
+Caleb Munro,2026-11-04,13:00,18:30
+Caleb Munro,2026-11-05,13:00,18:30
+Caleb Munro,2026-11-02,6:30,7:00
+Caleb Munro,2026-11-03,6:30,7:00
+Elise Vandermeer,2026-11-02,6:30,13:30
+Elise Vandermeer,2026-11-03,6:30,13:30
+Elise Vandermeer,2026-11-04,6:30,13:00
+Elise Vandermeer,2026-11-05,6:30,13:00
+Elise Vandermeer,2026-11-03,15:00,15:30
+Elise Vandermeer,2026-11-05,15:00,15:30
+Hal Brinkley,2026-11-02,6:30,11:30
+Hal Brinkley,2026-11-04,6:30,11:30
+Hal Brinkley,2026-11-05,6:30,
+Nadia Rousseau,2026-11-02,10:00,16:30
+Nadia Rousseau,2026-11-03,10:00,16:30
+Nadia Rousseau,2026-11-04,10:00,16:30
+Nadia Rousseau,2026-11-05,10:00,16:30
+Nadia Rousseau,2026-11-02,18:00,19:00
+Garrett Boone,2026-10-28,6:30,14:30
+Garrett Boone,2026-11-04,6:30,12:30
+Garrett Boone,2026-11-05,6:30,12:30
+Garrett Boone,2026-11-02,16:00,17:00
+Garrett Boone,2026-11-03,16:00,17:00
+Jordan Pell,2026-11-04,9:00,15:00
+Tomas Ferreira,2026-11-02,20:30,21:00
+Moira Quinn,2026-11-03,19:00,19:30
+Lena Ortiz,2026-11-02,16:00,16:30
+Garrett Boone,2026-11-05,16:00,16:30
+Priya Raman,2026-11-03,15:00,15:30
+Elise Vandermeer,2026-11-02,15:00,15:30
+Caleb Munro,2026-11-04,6:30,7:00
+Nadia Rousseau,2026-11-05,18:00,18:30
+Jo Hendricks,2026-11-02,15:00,15:30
+Tomas Ferreira,2026-11-03,20:30,21:00
+Moira Quinn,2026-11-04,19:00,19:30
+Garrett Boone,2026-11-02,19:00,19:30
+</script>
+<script id="sample_needs" type="text/plain">Day,Start,End,Role,People
+Fri,6:45,14:45,Desk,1
+Fri,12:00,19:15,Desk,1
+Fri,6:30,14:30,Kennel,2
+Fri,13:00,19:30,Kennel,2
+Sat,6:45,14:45,Desk,1
+Sat,12:00,19:15,Desk,1
+Sat,6:30,14:30,Kennel,3
+Sat,13:00,19:30,Kennel,2
+Sun,6:45,14:45,Desk,1
+Sun,12:00,19:15,Desk,1
+Sun,6:30,14:30,Kennel,2
+Sun,13:00,19:30,Kennel,2
+</script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var MAGC=["#1f5fbf","#d1262b","#1a8a4a","#c25a0c","#6b3fb5","#0e7c86","#b8326f","#4b5563","#8a6d00","#2f6f3e","#9a3412","#1e40af","#7c2d12","#0f766e","#7e22ce","#be123c"];
+var magColor={};
+function colorFor(name,i){if(!(name in magColor))magColor[name]=MAGC[Object.keys(magColor).length%MAGC.length];return magColor[name]}
+var last=null,lastInput=null;
+
+/* CSV -> rows, then the same trimming the Sheets wrapper does (drop the header row and blank rows) */
+function csv(t){var rows=[],r=[],f="",q=false;t=String(t||"");for(var i=0;i<t.length;i++){var c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else{if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);rows.push(r);r=[];f=""}else f+=c}}
+  if(f!==""||r.length){r.push(f);rows.push(r)}return rows}
+function tab(t){return csv(t).slice(1).filter(function(r){return r.join("").trim()!==""})}
+
+function loaded(which,name,text){
+  $("s_"+which).textContent="✓ "+name+" · "+tab(text).length+" rows";
+  $("drop_"+which).classList.add("loaded");
+}
+function hook(which){
+  var read=function(f){var rd=new FileReader();rd.onload=function(){$("t_"+which).value=rd.result;loaded(which,f.name,rd.result);
+    if(["team","clock","needs"].every(function(k){return $("t_"+k).value.trim()}))run(true)};rd.readAsText(f)};
+  $("f_"+which).addEventListener("change",function(e){var f=e.target.files[0];if(f)read(f)});
+  var d=$("drop_"+which);
+  ["dragenter","dragover"].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.add("over")})});
+  ["dragleave","drop"].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.remove("over")})});
+  d.addEventListener("drop",function(e){var f=e.dataTransfer&&e.dataTransfer.files[0];if(f)read(f)});
+  $("t_"+which).addEventListener("input",function(){if($("t_"+which).value.trim()){$("s_"+which).textContent="✓ pasted · "+tab($("t_"+which).value).length+" rows";$("drop_"+which).classList.add("loaded")}});
+}
+["team","clock","needs"].forEach(hook);
+
+function settings(){
+  return {weekStart:$("d_week").value==="Sun"?"Sun":"Mon",otThreshold:Number($("d_ot").value),breakMin:Number($("d_brk").value),warnMargin:Number($("d_warn").value),
+    scheduleDays:String($("d_days").value).split(",").map(function(s){return s.trim()})};
+}
+function fmt(min){return fmtHM(min)}
+function h2(x){return (Math.round(x*100)/100).toFixed(2)}
+function money(x){return "$"+(Math.round(x*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+
+function run(auto){
+  $("msg").textContent="";
+  var tt=$("t_team").value,tc=$("t_clock").value,tn=$("t_needs").value;
+  if(!tt.trim()||!tc.trim()||!tn.trim()){$("msg").textContent="Add all three tabs — Team, Time Clock and Shifts Needed — or press “Try the sample business”.";return}
+  var st=settings();
+  if(!st.scheduleDays.length||st.scheduleDays.some(function(d){return !/^\d{4}-\d{2}-\d{2}$/.test(d)||!parseDate(d)})){$("msg").textContent="Schedule days must be real dates written YYYY-MM-DD, separated by commas.";return}
+  if(!isFinite(st.otThreshold)||st.otThreshold<=0||!isFinite(st.breakMin)||st.breakMin<0||!isFinite(st.warnMargin)||st.warnMargin<0){$("msg").textContent="The overtime line, break and warning margin must be numbers.";return}
+  var input={team:tab(tt),clock:tab(tc),needs:tab(tn),scheduleDays:st.scheduleDays};
+  var r;
+  try{r=computeSchedule(input,{weekStart:st.weekStart,otThreshold:st.otThreshold,breakMin:st.breakMin,warnMargin:st.warnMargin})}
+  catch(e){$("msg").textContent="The scheduler couldn’t read these files: "+e.message;return}
+  last=window.__lastResult=r;lastInput=input;
+  render(r,input);
+  if(window.innerWidth<900&&!auto){var o=$("out");if(o.scrollIntoView)o.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}
+}
+
+function render(r,input){
+  $("empty").classList.add("hidden");$("out").classList.remove("hidden");
+  $("csv").disabled=$("print").disabled=false;
+  magColor={};r.people.forEach(function(p){colorFor(p.name)});
+  var rc=r.recon;
+  /* banner: the same two lines the Sheet writes on row 2 */
+  var b=$("banner");b.className="banner fade "+(rc.trusted?"good":"bad");
+  $("b_ic").textContent=rc.trusted?"✓":"!";
+  $("b_title").textContent=rc.trusted?"Reconciliation ties — "+rc.slotsFilled+" filled, "+rc.slotsUncovered+" uncovered":"DO NOT TRUST THIS SCHEDULE — "+rc.why;
+  $("b_text").textContent=rc.trusted?"Every shift is accounted for, every clock row is accounted for, and the scheduled minutes tie to the minute. It drafts; it publishes nothing; you decide.":"The board below is shown so you can see what went wrong — fix the refused rows first.";
+  /* kpis */
+  $("k_need").textContent=rc.slotsNeeded;$("k_needd").textContent=input.scheduleDays.length+" day"+(input.scheduleDays.length===1?"":"s")+" being drafted";
+  $("k_fill").textContent=rc.slotsFilled;$("k_unc").textContent=rc.slotsUncovered;
+  $("k_ot").textContent=h2(r.totals.overtimeHours)+" h";$("k_otd").textContent=money(r.totals.overtimePremium)+" overtime premium";
+  /* hero mini board */
+  $("m_need").textContent=rc.slotsNeeded;$("m_fill").textContent=rc.slotsFilled;$("m_unc").textContent=rc.slotsUncovered;$("m_ot").textContent=h2(r.totals.overtimeHours)+" h";
+  var onBoard={};r.assignments.forEach(function(a){if(a.name)onBoard[a.name]=1});
+  $("m_mags").innerHTML=r.people.filter(function(p){return onBoard[p.name]}).map(function(p,i){return '<span class="mag drop-in" style="background:'+colorFor(p.name)+';animation-delay:'+(i*40)+'ms">'+esc(p.name.split(" ")[0])+'</span>'}).join("");
+  $("m_note").textContent=rc.trusted?"Draft only — the reconciliation ties.":"DO NOT TRUST THIS SCHEDULE — "+rc.why;
+  /* the board */
+  var days=input.scheduleDays.slice();
+  var grid=$("board");grid.style.setProperty("--days",Math.min(days.length,4));
+  var byDay={};r.assignments.forEach(function(a){(byDay[a.date]=byDay[a.date]||[]).push(a)});
+  $("n_board").textContent=r.assignments.length+" slots on "+days.length+" day"+(days.length===1?"":"s");
+  grid.innerHTML=days.map(function(d){
+    var list=byDay[d]||[];var groups=[],key={};
+    list.forEach(function(a){var k=a.start+"|"+a.end+"|"+a.role;if(!(k in key)){key[k]=groups.length;groups.push({s:a.start,e:a.end,role:a.role,items:[]})}groups[key[k]].items.push(a)});
+    var nm=list.length?list[0].day:"";
+    return '<div class="daycol"><h3><span>'+esc(nm||d)+'</span><small>'+esc(d)+'</small></h3>'+(groups.length?groups.map(function(g){
+      var mags=g.items.filter(function(a){return a.name}).map(function(a,i){return '<span class="mag drop-in" style="background:'+colorFor(a.name)+';animation-delay:'+(i*50)+'ms">'+esc(a.name)+'</span>'}).join("");
+      var gaps=g.items.filter(function(a){return !a.name}).map(function(a){return '<span class="gap">UNCOVERED<small>'+esc(a.reason)+'</small></span>'}).join("");
+      return '<div class="shift"><div class="t">'+fmt(g.s)+'–'+fmt(g.e)+' <span>'+esc(g.role)+' · '+g.items.length+'</span></div><div class="mags">'+mags+'</div>'+gaps+'</div>'}).join(""):'<p class="none">nothing needed</p>')+'</div>'}).join("");
+  /* people */
+  var maxH=Math.max(r.settings.otThreshold+4,Math.max.apply(null,r.people.map(function(p){return p.projectedH}))+1);
+  $("n_people").textContent=r.people.length+" people";
+  $("people").innerHTML=r.people.map(function(p){
+    var w=p.workedH/maxH*100,s=p.scheduledWeekH/maxH*100,ot=r.settings.otThreshold/maxH*100;
+    var fl=p.flag==="OVER"?'<span class="flag over">OVER</span>':p.flag==="NEAR"?'<span class="flag near">NEAR</span>':"";
+    return '<div class="prow"><div><span class="mag" style="background:'+colorFor(p.name)+'">'+esc(p.name)+'</span>'+fl+'</div>'+
+      '<div class="hbar" role="img" aria-label="'+esc(p.name)+': worked '+h2(p.workedH)+' h, scheduled '+h2(p.scheduledWeekH)+' h, projected '+h2(p.projectedH)+' h"><div class="w" style="width:'+w+'%"></div><div class="s" style="left:'+w+'%;width:'+s+'%"></div><div class="ot" data-l="'+r.settings.otThreshold+' h" style="left:calc('+ot+'% - 1px)"></div></div>'+
+      '<div class="val">'+h2(p.workedH)+' + '+h2(p.scheduledWeekH)+' = '+h2(p.projectedH)+'</div></div>'}).join("");
+  /* uncovered */
+  $("n_unc").textContent=r.uncovered.length+" shift"+(r.uncovered.length===1?"":"s");
+  $("t_unc").innerHTML=r.uncovered.length?'<table><thead><tr><th>Day</th><th>Shift</th><th>Role</th><th>Why it stays empty</th></tr></thead><tbody>'+r.uncovered.map(function(u){return '<tr><td class="nw">'+esc(u.day)+' <code>'+esc(u.date)+'</code></td><td class="nw">'+fmt(u.start)+'–'+fmt(u.end)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.reason)+'</td></tr>'}).join("")+'</tbody></table>':'<p class="none">Every shift filled legally.</p>';
+  /* self-audit: the engine's own three ties + the refusal share */
+  var share=rc.clockTotal?rc.clockRefused/rc.clockTotal:0;
+  var checks=[["shifts needed = filled + uncovered",rc.slotsNeeded===rc.slotsFilled+rc.slotsUncovered],
+    ["clock rows = counted + outside + refused",rc.clockTotal===rc.clockCounted+rc.clockOutside+rc.clockRefused],
+    ["scheduled minutes tie to the minute",rc.minutesPerPerson===rc.minutesPerSlot],
+    ["clock rows refused ≤ 5% ("+(Math.round(share*1000)/10)+"%)",share<=0.05]];
+  $("audit").innerHTML=checks.map(function(c){return '<li class="'+(c[1]?"ok":"no")+'">'+(c[1]?"✓":"✗")+" "+esc(c[0])+"</li>"}).join("");
+  $("t_recon").innerHTML='<table><tbody>'+
+    '<tr><td>Shifts</td><td class="nw">'+rc.slotsNeeded+' needed = '+rc.slotsFilled+' filled + '+rc.slotsUncovered+' uncovered</td></tr>'+
+    '<tr><td>Clock rows</td><td class="nw">'+rc.clockTotal+' in = '+rc.clockCounted+' counted + '+rc.clockOutside+' outside this week + '+rc.clockRefused+' refused</td></tr>'+
+    '<tr><td>Minutes</td><td class="nw">'+rc.minutesPerPerson+' by person = '+rc.minutesPerSlot+' by slot</td></tr></tbody></table>';
+  /* refusals */
+  $("n_ref").textContent=r.refusals.length+" row"+(r.refusals.length===1?"":"s");
+  $("t_ref").innerHTML=r.refusals.length?'<table><thead><tr><th>Tab</th><th>Where</th><th>Reason</th></tr></thead><tbody>'+r.refusals.map(function(x){return '<tr><td>'+esc(x.kind)+'</td><td class="nw"><code>'+esc(x.where)+'</code></td><td>'+esc(x.reason)+'</td></tr>'}).join("")+'</tbody></table>':'<p class="none">Nothing refused.</p>';
+  $("status").textContent=rc.trusted?"Board drafted · reconciliation ties":"Board drafted · DO NOT TRUST — see why";
+}
+
+$("sample").addEventListener("click",function(){
+  var map={team:["sample_team","team.csv"],clock:["sample_clock","clock.csv"],needs:["sample_needs","needs.csv"]};
+  Object.keys(map).forEach(function(k){var t=$(map[k][0]).textContent.replace(/^\n/,"");$("t_"+k).value=t;loaded(k,map[k][1],t)});
+  $("d_week").value="Mon";$("d_ot").value="40";$("d_brk").value="30";$("d_warn").value="2";$("d_days").value="2026-11-06, 2026-11-07, 2026-11-08";
+  run(false);
+});
+$("run").addEventListener("click",function(){run(false)});
+["d_week","d_ot","d_brk","d_warn","d_days"].forEach(function(id){$(id).addEventListener("change",function(){if(last)run(true)})});
+$("csv").addEventListener("click",function(){
+  if(!last)return;var r=last;
+  var rows=[["Day","Date","Shift","Role","Person","Paid h"]];
+  r.assignments.forEach(function(a){rows.push([a.day,a.date,fmt(a.start)+"–"+fmt(a.end),a.role,a.name||("UNCOVERED — "+a.reason),h2(a.paidMin/60)])});
+  rows.push([]);rows.push(["Person","Worked","Scheduled","Projected","Flag"]);
+  r.people.forEach(function(p){rows.push([p.name,h2(p.workedH),h2(p.scheduledWeekH),h2(p.projectedH),p.flag])});
+  rows.push([]);rows.push(["Refused rows: "+r.refusals.length]);
+  r.refusals.forEach(function(x){rows.push([x.kind,x.where,x.reason])});
+  var body=rows.map(function(rw){return rw.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n")+"\n";
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));a.download="schedule-draft.csv";document.body.appendChild(a);a.click();a.remove();
+});
+$("print").addEventListener("click",function(){window.print()});
+$("copygs").addEventListener("click",function(){
+  var t=$("engine").textContent;
+  var done=function(){$("copied").textContent="Copied — paste it into Extensions → Apps Script."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){fallback()});else fallback();
+  function fallback(){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){$("copied").textContent="Copy failed — the file is in the bundle."}ta.remove()}
+});
+$("theme").addEventListener("click",function(){var d=document.documentElement;
+  d.dataset.theme=(d.dataset.theme==="dark"||(!d.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches))?"light":"dark"});
+})();
+</script>
 </body>
 </html>
